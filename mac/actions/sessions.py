@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import time
+from datetime import datetime
 
 import claude_chats
 
@@ -69,10 +70,11 @@ def text_of(entry):
 
 
 def last_prompt(session_id):
-    """What you typed last in this chat, also when you sent it while Claude was working."""
+    """(what you typed last in this chat, when), also when you sent it while Claude was working."""
     paths = glob.glob(CHATS % session_id)
     if not paths:
-        return ""
+        return "", 0
+    at = 0
     with open(max(paths, key=os.path.getmtime), "rb") as f:
         f.seek(max(0, os.fstat(f.fileno()).st_size - 1_000_000))
         lines = f.read().split(b"\n")
@@ -93,13 +95,17 @@ def last_prompt(session_id):
         else:
             continue
         if text and text.strip():
+            try:
+                at = datetime.fromisoformat(e.get("timestamp", "").replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                pass
             break
     else:   # further back than this part of the file: Claude repeats the last one now and then
         found = [json.loads(x).get("lastPrompt") for x in lines if x.startswith(b'{"type":"last-prompt"') and x.endswith(b"}")]
         text = found[-1] if found else ""
     text = re.sub(r"https?://\S+/pull/(\d+)\S*", r"PR \1", text or "")
     text = re.sub(r"https?://(?:www\.)?([^/\s]+)\S*", r"\1", text)
-    return plain(text, 80)
+    return plain(text, 80), at
 
 
 def last_reply(session_id):
@@ -238,12 +244,12 @@ def run(board, log):
             if state == "work" and is_chat:
                 item["res"] = plain(record["prompt"], 80) or "Writing the answer"
             elif state == "work":   # your last message, so you know what it is busy with
-                if k.get("prompt_for") != turn or time.time() - k.get("prompt_at", 0) > 15:
-                    text = last_prompt(sid)
-                    if text:
-                        k["prompt"] = text
-                    k.update(prompt_for=turn, prompt_at=time.time())
-                item["res"] = k.get("prompt", "")
+                # It is saved a moment after the work starts: until then the one before is still the last.
+                # Later an older one is right, as Claude can also start by itself (a finished background task).
+                text, at = last_prompt(sid)
+                if text and (at >= turn / 1000 - 2 or time.time() - turn / 1000 > 20):
+                    k.update(prompt=text, prompt_for=turn)
+                item["res"] = k["prompt"] if k.get("prompt_for") == turn and k.get("prompt") else "Reading your message"
             if state == "done":
                 if not is_chat and k.get("result_for") != (turn, record.get("lastAssistantUuid"), record.get("postTurnSummaryFor")):
                     k["reply"] = "" if record.get("turnWrapUp") or record.get("postTurnSummary") else last_reply(sid)[:300]
