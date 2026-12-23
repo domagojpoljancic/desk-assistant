@@ -1,0 +1,36 @@
+{
+  "display": "dashboard.local",
+  "actions": {
+    "agenda": true,
+    "articles": true,
+    "brief": true,
+    "claude_usage": true,
+    "presence": true,
+    "sessions": true,
+    "teams": true
+  },
+  "claude_path": "~/.local/bin/claude",
+  "claude_model": "claude-haiku-5-5",
+  "calendar": {
+    "connector": "mcp__claude_ai_Microsoft_365",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "from_hour": 7,
+    "to_hour": 19,
+    "every_minutes": 30
+  },
+  "summary": {
+    "from_hour": 7,
+    "topic": "",
+    "reader": "",
+    "prefer": ""
+  },
+  "article_sites": [],
+  "article_starts": {},
+  "article_skip": ""
+}

@@ -1,0 +1,13 @@
+# private: Wi-Fi password, notification topic and your own settings
+dashboard/secrets.h
+dashboard/config.h
+mac/config.json
+dashboard/team_logo.h
+dashboard/emblems.h
+# fetched by "make setup"
+waveshare-v4/
+build/
+__pycache__/
+.DS_Store
+*.bin
+*.bmp
