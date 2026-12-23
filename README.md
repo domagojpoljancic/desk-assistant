@@ -135,21 +135,7 @@ Install the [ntfy](https://ntfy.sh) app and subscribe to the topic you put in `s
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph net [Internet]
-    F[RSS feeds] & W[Open-Meteo, RainViewer] & S[OpenLigaDB, Premier League]
-    N[ntfy]
-  end
-  subgraph mac [Your Mac, optional]
-    A[desk_agent.py] --- C[Claude Code]
-    A --- T[Teams, macOS log]
-  end
-  D[Desk display<br>ESP32-S3]
-  F & W & S --> D
-  A -- HTTP on your Wi-Fi --> D
-  D -- Send to me --> N --> P[Your phone]
-```
+<img src="docs/how-it-works.svg" width="860" alt="The display fetches news, weather and football from the internet. The Mac is optional and sends Claude, Outlook and Teams data over your Wi-Fi. The display sends stories to your phone through ntfy.">
 
 - **The display** runs one Arduino program with [LVGL](https://lvgl.io). It fetches news, football and weather itself, and has a small web server for everything else.
 - **The Mac script** is plain Python without extra packages. Each file in `mac/actions/` is one job with a `run(board, log)` function; add a file to add a job.
