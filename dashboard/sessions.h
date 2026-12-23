@@ -1,7 +1,8 @@
 #pragma once
 // Sessions page: what you left Claude doing. The Mac sends every chat of the last day
 // (POST /sessions): its name, state and the result. Finished ones are
-// marked as new until you open that chat on the Mac or press the check; then they turn grey.
+// lit up with a check until you come back to that chat on the Mac or press the check; then they
+// turn grey. An icon tells regular chats from Claude Code.
 #include <lvgl.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
@@ -9,6 +10,7 @@
 #include <vector>
 #include <algorithm>
 #include "page.h"
+#include "chat_icons.h"
 #include "news.h"   // news::clean(), news::label(), news::keyOf()
 
 namespace sessions {
@@ -19,7 +21,7 @@ const uint32_t STALE_MS = 5UL * 60 * 1000;   // no word from the Mac for this lo
 const size_t MAX_CLEARED = 40;
 
 // st: 0 stopped for permission, 1 finished with a question, 2 working, 3 finished and not seen yet, 4 done
-struct Chat { uint64_t key; String name, res; int st; time_t since; };
+struct Chat { uint64_t key; String name, res; int st; time_t since; bool chat; };
 
 Page *page;
 std::vector<Chat> chats;
@@ -29,7 +31,7 @@ uint32_t heardMs = 0;
 uint64_t rowKey[ROWS];
 lv_obj_t *row[ROWS], *bar[ROWS], *lblName[ROWS], *lblState[ROWS], *lblRes[ROWS], *btnOk[ROWS], *line[ROWS];
 lv_obj_t *lblCount, *emptyBox, *emptyTitle, *emptySub;
-lv_obj_t *glow[ROWS], *spin[ROWS];   // a running chat: a tinted row with a turning ring
+lv_obj_t *glow[ROWS], *spin[ROWS], *icon[ROWS];   // tinted rows: running ones with a turning ring, unopened results with a check
 lv_obj_t *flash;                  // lights up behind a chat that just finished
 uint64_t flashKey = 0;
 uint32_t flashSet = 0, flashMs = 0;   // finished then; lit up since. 0: no
@@ -45,6 +47,16 @@ String span(time_t since) {
   return String(m / 60) + " h";
 }
 
+// Which chats get a row. Running ones are on top, but they never push out one that needs you
+// or that you have not come back to
+int pick(int n, int *at) {
+  int runs = 0, open = 0, k = 0;
+  for (int i = 0; i < n; i++) { if (chats[i].st == 2) runs++; else if (chats[i].st < 4) open++; }
+  int skipFrom = min(runs, max(1, ROWS - open));
+  for (int i = 0; i < n && k < ROWS; i++) if (chats[i].st != 2 || i < skipFrom) at[k++] = i;
+  return k;
+}
+
 void draw() {
   bool stale = !heardMs || millis() - heardMs > STALE_MS;
   int n = stale ? 0 : chats.size(), count[5] = { 0, 0, 0, 0, 0 };
@@ -55,15 +67,24 @@ void draw() {
   part(count[2], " working");
   part(count[3], " new");
   setText(lblCount, c);
+  int at[ROWS];
+  n = pick(n, at);
   for (int k = 0; k < ROWS; k++) {
     show(row[k], k < n);
-    show(line[k], k && k < n && chats[k].st != 2 && chats[k - 1].st != 2);   // a tinted row is its own border
+    show(line[k], k && k < n && chats[at[k]].st == 4 && chats[at[k - 1]].st == 4);   // a tinted row is its own border
+    show(glow[k], k < n && chats[at[k]].st < 4);
+    show(spin[k], k < n && chats[at[k]].st == 2);
     rowKey[k] = 0;
     if (k >= n) continue;
-    const Chat &x = chats[k];
+    const Chat &x = chats[at[k]];
     rowKey[k] = x.key;
     uint32_t color = x.st < 2 ? theme::WARN : x.st == 2 ? S_BLUE : x.st == 3 ? theme::GOOD : theme::FAINT;
     lv_obj_set_style_bg_color(bar[k], lv_color_hex(color), 0);
+    lv_obj_set_style_bg_color(glow[k], lv_color_mix(lv_color_hex(color), lv_color_hex(theme::CARD_TOP), 52), 0);
+    lv_obj_set_style_border_color(glow[k], lv_color_hex(color), 0);
+    lv_img_set_src(icon[k], chaticons::image(x.chat));
+    lv_obj_set_style_img_recolor(icon[k], lv_color_hex(x.st == 4 ? theme::FAINT : color), 0);
+    lv_obj_set_style_bg_color(btnOk[k], lv_color_hex(color), 0);   // a filled check: done, and you have not been back
     if (x.st != 2) lv_obj_set_style_bg_opa(bar[k], LV_OPA_COVER, 0);
     setText(lblName[k], x.name);
     setText(lblState[k], time(nullptr) - x.since < 60 ? String("now") : span(x.since));   // the colour says what it is
@@ -75,15 +96,10 @@ void draw() {
     lv_obj_update_layout(lblState[k]);
     int w = lv_obj_get_width(lblState[k]);
     lv_obj_set_x(lblState[k], right - w);
-    lv_obj_set_width(lblName[k], right - w - 10 - 18);
+    lv_obj_set_width(lblName[k], right - w - 10 - 42);
     lv_obj_set_width(lblRes[k], right - 18);
     setText(lblRes[k], x.res);
     show(btnOk[k], button);
-  }
-  for (int k = 0; k < ROWS; k++) {
-    bool runs = k < n && chats[k].st == 2;
-    show(glow[k], runs);
-    show(spin[k], runs);
   }
   show(emptyBox, !n);
   if (!n) {
@@ -133,6 +149,7 @@ bool update(const String &body) {
     c.name = news::clean(String(o["name"] | ""));
     c.res = news::clean(String(o["res"] | ""));
     c.since = (time_t)(o["since"] | 0L);
+    c.chat = o["chat"] | 0;
     // Each chat's stop is announced once; what was already there at startup isn't
     uint64_t mark = c.st == 0 ? c.key ^ 1 : c.key;
     if (c.st != 2 && !has(announced, mark)) {
@@ -192,7 +209,7 @@ void json(JsonObject o) {
   JsonArray a = o["chats"].to<JsonArray>();
   for (auto &c : chats) {
     JsonObject x = a.add<JsonObject>();
-    x["name"] = c.name; x["result"] = c.res; x["state"] = c.st; x["since"] = span(c.since);
+    x["name"] = c.name; x["result"] = c.res; x["state"] = c.st; x["chat"] = c.chat; x["since"] = span(c.since);
   }
   o["cleared"] = cleared.size();
 }
@@ -247,7 +264,10 @@ void build(Page &p, lv_obj_t *card) {
     bar[k] = plainBox(row[k], 0, 6, 5, 48);
     lv_obj_set_style_radius(bar[k], 3, 0);
     lv_obj_set_style_bg_opa(bar[k], LV_OPA_COVER, 0);
-    lblName[k] = text(row[k], &lv_font_montserrat_18, theme::TEXT, 18, 7, 318);
+    lblName[k] = text(row[k], &lv_font_montserrat_18, theme::TEXT, 42, 7, 294);
+    icon[k] = lv_img_create(row[k]);
+    lv_obj_set_pos(icon[k], 17, 9);
+    lv_obj_set_style_img_recolor_opa(icon[k], LV_OPA_COVER, 0);
     lblState[k] = news::label(row[k], &lv_font_montserrat_14, theme::MUTED);
     lv_obj_set_pos(lblState[k], 18, 10);
     lblRes[k] = text(row[k], &lv_font_montserrat_14, theme::MUTED, 18, 34, 318);
@@ -268,10 +288,9 @@ void build(Page &p, lv_obj_t *card) {
     lv_obj_set_ext_click_area(b, 6);
     lv_obj_set_style_radius(b, 22, 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(theme::TILE), 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(0x3A475C), LV_STATE_PRESSED);
     lv_obj_add_event_cb(b, [](lv_event_t *e) { clearRow((int)(intptr_t)lv_event_get_user_data(e)); }, LV_EVENT_CLICKED, (void *)(intptr_t)k);
-    lv_obj_t *ok = news::label(b, &lv_font_montserrat_18, theme::GOOD);
+    lv_obj_t *ok = news::label(b, &lv_font_montserrat_18, 0x10141C);
     lv_label_set_text(ok, LV_SYMBOL_OK);
     lv_obj_center(ok);
   }

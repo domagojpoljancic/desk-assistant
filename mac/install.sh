@@ -16,7 +16,7 @@ launchctl bootout "gui/$(id -u)/$NAME" 2>/dev/null || true
 if [ "${1:-}" = remove ]; then rm -f "$PLIST"; echo "Removed from login. Files are still in: $DIR"; exit; fi
 
 mkdir -p "$DIR/actions" "$HOME/Library/LaunchAgents"
-cp desk_agent.py settings.py config.json "$DIR/"
+cp desk_agent.py settings.py claude_chats.py config.json "$DIR/"
 cp actions/*.py "$DIR/actions/"
 swiftc -O -o "$DIR/teams_mic" teams_mic.swift
 swiftc -O -o "$DIR/claude_front" claude_front.swift

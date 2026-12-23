@@ -21,7 +21,7 @@
 
 - **Calendar:** today's meetings, with a countdown to the next one
 - **In a call:** shows if your mic or camera is on, if you share your screen, and how long the Teams call has been running
-- **Claude sessions:** which chats are working, waiting for you or done
+- **Claude sessions:** which Claude Code sessions and regular chats are working, waiting for you or done; finished ones stay highlighted until you open them
 - **Claude spending:** this month against your limit, with a forecast; it counts up each time a session finishes
 - **News:** your own feeds and a short daily AI summary; one tap sends a story to your phone
 - **Football:** games and tables of up to four leagues, plus the next games of your club
@@ -173,7 +173,7 @@ curl -X POST "http://dashboard.local/weather?name=Zagreb,%20Croatia"
 - **Power button:** a short press turns the screen off or on. Hold it for 3 seconds, until the ring is full, to turn the display off completely.
 - **News feeds:** `site` in `dashboard/config.h` must match how the article links of that feed begin. Add the site to `article_sites` in `mac/config.json` to get full texts. The daily summary needs a `topic` there.
 - **Club emblems:** they are trademarks, so they are not included. `make emblems` fetches small ones for your leagues, and `make logo IMG=~/Downloads/club.png` adds a large one for your club. Both stay on your computer. Build and upload again afterwards.
-- **Teams and Claude sessions:** these read files and logs that Microsoft, Apple and Anthropic can change at any time, so an update may break them.
+- **Teams, Claude sessions and chats:** these read files and logs that Microsoft, Apple and Anthropic can change at any time, so an update may break them.
 
 ## If something doesn't work
 
