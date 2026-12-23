@@ -24,7 +24,7 @@
 - **Claude sessions:** which Claude Code sessions and regular chats are working, waiting for you or done; finished ones stay highlighted until you open them
 - **Claude spending:** this month against your limit, with a forecast; it counts up each time a session finishes
 - **News:** your own feeds and a short daily AI summary; one tap sends a story to your phone
-- **Football:** games and tables of up to four leagues, plus the next games of your club
+- **Football:** games and tables of up to four leagues, plus the next games of your club; comes up by itself only on match days and until noon the day after, otherwise swipe to it
 - **Weather:** several cities and a rain radar, behind the temperature button
 - **Focus clock:** one tap on the moon hides everything else
 

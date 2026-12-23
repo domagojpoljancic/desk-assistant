@@ -144,4 +144,21 @@ inline bool matchTime(const League &l, time_t now) {
   return false;
 }
 
+// Midnight (local time) of the day that t is in, or of a day after it
+inline time_t dayStart(time_t t, int later = 0) {
+  struct tm d;
+  localtime_r(&t, &d);
+  d.tm_mday += later;
+  d.tm_hour = d.tm_min = d.tm_sec = 0;
+  d.tm_isdst = -1;
+  return mktime(&d);
+}
+
+// Is there a game today? The day's results still count until noon of the next day.
+inline bool matchDay(const League &l, time_t now) {
+  time_t from = dayStart(now - 12 * 3600), to = dayStart(now, 1);
+  for (auto &m : l.matches) if (m.at >= from && m.at < to) return true;
+  return false;
+}
+
 }  // namespace football

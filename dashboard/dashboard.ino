@@ -338,11 +338,12 @@ void stepCity(int d) {
   updateDots();
 }
 
-// Next / previous page of the rotation (weather is not in it)
-void goPage(int d) {
+// Next / previous page (weather is not one of them). byItself: the rotation, which leaves out
+// football when nobody plays
+void goPage(int d, bool byItself = false) {
   if (currentPage == WEATHER) { closeWeather(); return; }
   int i = currentPage;
-  do { i = (i + d + PAGE_COUNT) % PAGE_COUNT; } while (i == WEATHER || !pages[i].on);
+  do { i = (i + d + PAGE_COUNT) % PAGE_COUNT; } while (i != currentPage && (i == WEATHER || !pages[i].on || (byItself && !strcmp(pages[i].id, "football") && !football::inRotation())));
   showPage(i, d);
 }
 
@@ -638,7 +639,7 @@ void tickUi() {
   if (ready && !wasReady) { wasReady = true; lastSwitchMs = millis(); }   // the first page gets its full time once everything is there
   bool touchedRecently = lastTouchMs && millis() - lastTouchMs < config::PAUSE_AFTER_TOUCH_SECONDS * 1000UL;
   if (!touchedRecently && !news::detailOpen() && !callscreen::covering() && ready && !(holdUntil && (int32_t)(millis() - holdUntil) < 0) && currentPage != WEATHER && !pinned && !focus::on && !dark::on && millis() - lastSwitchMs > ROTATE_SECONDS * 1000UL) {
-    goPage(1);
+    goPage(1, true);
   }
   if (currentPage == WEATHER && weather::cities.size() > 1 && !radar::on && !touchedRecently && !callscreen::covering() && !pinned && !focus::on && !dark::on &&
       millis() - lastSwitchMs > ROTATE_SECONDS * 1000UL) stepCity(1);
@@ -821,6 +822,8 @@ void startServer() {
   });
   server.on("/weather/radar", HTTP_GET, [] { JsonDocument d; radar::statusJson(d.to<JsonObject>()); sendJson(200, d); });
   // Football: GET shows the state, POST ?view=0.. opens that view (three per league)
+  // POST /test/football?at=<unix time>: match days as if it were then; without it the real time again
+  server.on("/test/football", HTTP_POST, [] { football::testNow = strtoul(server.arg("at").c_str(), nullptr, 10); server.send(200, "application/json", "{\"ok\":true}"); });
   server.on("/football", HTTP_GET, [] { JsonDocument d; football::statusJson(d.to<JsonObject>()); sendJson(200, d); });
   server.on("/football", HTTP_POST, [] {
     int i = pageIndex("football"), v = server.arg("view").toInt();

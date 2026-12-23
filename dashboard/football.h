@@ -1,6 +1,7 @@
 #pragma once
 // Football page: the leagues in config.h, one after the other. Each time the page comes round it
 // shows the next view: next games, last results, table (first half, then second half).
+// It is part of the rotation only around match days, with the leagues that play; a swipe always gets there.
 // The board fetches the data itself, so it also works while the Mac is off:
 //   OpenLigaDB, or the official Fantasy Premier League data. No keys.
 #include <HTTPClient.h>
@@ -270,20 +271,24 @@ void renderTable(const League &l) {
   }
 }
 
+// The league the one team plays in, and its place there; nullptr if it isn't loaded or not found
+const League *teamLeague(int &who) {
+  for (int k = 0; k < LEAGUES; k++)
+    for (size_t i = 0; i < leagues[k].teams.size(); i++)
+      if (strstr(leagues[k].teams[i].name, config::TEAM.name)) { who = i; return &leagues[k]; }
+  return nullptr;
+}
+
 void renderTeam() {
   lv_label_set_text(page->lblEyebrow, config::TEAM.title);
   lv_obj_align_to(caption, page->lblEyebrow, LV_ALIGN_OUT_RIGHT_MID, 12, 0);
   show(games, false);
   show(table, false);
   time_t now = time(nullptr);
-  const League *in = nullptr;
-  int who = -1;
   bool waiting = false;
-  for (int k = 0; k < LEAGUES && who < 0; k++) {
-    waiting = waiting || leagues[k].teams.empty();
-    for (size_t i = 0; i < leagues[k].teams.size() && who < 0; i++)
-      if (strstr(leagues[k].teams[i].name, config::TEAM.name)) { who = i; in = &leagues[k]; }
-  }
+  for (int k = 0; k < LEAGUES; k++) waiting = waiting || leagues[k].teams.empty();
+  int who = -1;
+  const League *in = teamLeague(who);
   std::vector<Match> list;
   if (in) list = teamGames(*in, who, now, TEAM_GAMES);
   show(team, list.size());
@@ -365,15 +370,39 @@ void flip(int d) {
   manual = true;
 }
 
+// ---- match days ----
+time_t testNow = 0;                // POST /test/football: pretend it is this time
+time_t dayNow() { return testNow ? testNow : time(nullptr); }
+
+bool inRotation() {
+  if (!LEAGUES) return true;       // the page says how to add leagues
+  for (auto &l : leagues) if (matchDay(l, dayNow())) return true;
+  return false;
+}
+
+// The next view by itself: on a match day only of the leagues that play. The buttons reach all of them.
+void advance() {
+  int v = max(view, -1);
+  bool any = LEAGUES && inRotation();
+  for (int i = 0; i < VIEWS; i++) {
+    v = (v + 1) % VIEWS;
+    if (!any) break;
+    int who;
+    const League *l = v == TEAM_VIEW ? teamLeague(who) : &leagues[v / 3];
+    if (l && matchDay(*l, dayNow())) break;
+  }
+  setView(v);
+}
+
 // Called every time the page comes into view
-void top() { setView(view + 1); }
+void top() { advance(); }
 
 // Called while the page is on screen. turnMs: how long a page stays in the rotation;
 // alone: no other page takes turns with it (pinned, or the only one)
 void stayed(uint32_t turnMs, bool alone) {
   uint32_t t = millis() - setMs;
   if (manual && t < MANUAL_MS) return;
-  if (alone && t >= turnMs) { setView(view + 1); return; }
+  if (alone && t >= turnMs) { advance(); return; }
   if (manual) return;               // the page is about to change anyway
   int h = view % 3 == 2 && view != TEAM_VIEW ? t / (turnMs / 2) % 2 : 0;
   if (h != half) { half = h; render(); }
@@ -504,6 +533,8 @@ void statusJson(JsonObject o) {
   o["view"] = view;
   o["half"] = half;
   for (int k = 0; k < LEAGUES; k++) o["leagues"][config::LEAGUES[k].title] = state == BUSY ? String("loading") : errors[k].length() ? errors[k] : String("not fetched yet");
+  o["in_rotation"] = inRotation();
+  for (int k = 0; k < LEAGUES; k++) o["match_day"][config::LEAGUES[k].title] = matchDay(leagues[k], dayNow());
   o["took_ms"] = tookMs;
   o["stack_left"] = stackLeft;
   o["next_in_s"] = (int32_t)(nextMs - millis()) / 1000;
