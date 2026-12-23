@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.gif" width="480" alt="Animated tour of the desk display: it turns from its back to the front, then shows spending, sessions, calendar, news, football, weather, calls and a focus clock"></a>
+  <a href="https://github.com/domagojpoljancic/desk-display/blob/main/docs/demo.mp4"><img src="docs/demo.gif" width="480" alt="Animated tour of the desk display: it turns from its back to the front, then shows spending, sessions, calendar, news, football, weather, calls and a focus clock"></a>
 </p>
 
 <h1 align="center">Desk display</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/demo.mp4">Watch in full quality</a> ·
+  <a href="https://github.com/domagojpoljancic/desk-display/blob/main/docs/demo.mp4">Watch in full quality</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-it-up-with-ai">Set it up with AI</a> ·
   <a href="#how-it-works">How it works</a>
@@ -20,11 +20,14 @@
 
 ## What it does
 
-| | | |
-|:---:|:---:|:---:|
-| <img src="docs/calendar.png" width="240" alt="Calendar page"><br>**Calendar**<br>Counts down to your next meeting | <img src="docs/call.png" width="240" alt="Call screen"><br>**In a call**<br>Mic, camera, sharing and call time in Teams | <img src="docs/sessions.png" width="240" alt="Claude sessions page"><br>**Claude sessions**<br>Which chats work, wait for you or are done |
-| <img src="docs/claude.png" width="240" alt="Claude spending page"><br>**Claude spending**<br>This month against your limit, with a forecast | <img src="docs/news.png" width="240" alt="News page"><br>**News**<br>Your feeds, a daily AI summary, and one tap to send a story to your phone | <img src="docs/football.png" width="240" alt="Football page"><br>**Football**<br>Games and tables of up to four leagues, plus your club |
-| <img src="docs/weather.png" width="240" alt="Weather page"><br>**Weather**<br>Several cities, opened from the temperature button | <img src="docs/radar.png" width="240" alt="Rain radar"><br>**Rain radar**<br>Rain on the map around your city | <img src="docs/clock.png" width="240" alt="Focus clock"><br>**Focus clock**<br>One tap on the moon hides everything else |
+- **Calendar:** today's meetings, with a countdown to the next one
+- **In a call:** shows if your mic or camera is on, if you share your screen, and how long the Teams call has been running
+- **Claude sessions:** which chats are working, waiting for you or done
+- **Claude spending:** this month against your limit, with a forecast
+- **News:** your own feeds and a short daily AI summary; one tap sends a story to your phone
+- **Football:** games and tables of up to four leagues, plus the next games of your club
+- **Weather:** several cities and a rain radar, behind the temperature button
+- **Focus clock:** one tap on the moon hides everything else
 
 Pages change by themselves. Swipe to change them yourself, or pin one with the pin button. The screen can go dark at night and when your Mac is away.
 
