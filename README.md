@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/domagojpoljancic/desk-assistant/raw/main/docs/demo.mp4">Download the video (MP4)</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-it-up-with-ai">Set it up with AI</a> ·
   <a href="#how-it-works">How it works</a>
