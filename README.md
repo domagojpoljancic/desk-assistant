@@ -1,8 +1,8 @@
 <p align="center">
-  <a href="https://github.com/domagojpoljancic/desk-display/blob/main/docs/demo.mp4"><img src="docs/demo.gif" width="480" alt="Animated tour of the desk display: it turns from its back to the front, then shows spending, sessions, calendar, news, football, weather, calls and a focus clock"></a>
+  <img src="docs/demo.gif" width="480" alt="Animated tour of Desk Assistant: it turns from its back to the front, then shows spending, sessions, calendar, news, football, weather, calls and a focus clock">
 </p>
 
-<h1 align="center">Desk display</h1>
+<h1 align="center">Desk Assistant</h1>
 
 <p align="center">
   A small touch screen for your desk that shows what you would otherwise keep checking:<br>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/domagojpoljancic/desk-display/blob/main/docs/demo.mp4">Watch in full quality</a> ·
+  <a href="https://github.com/domagojpoljancic/desk-assistant/raw/main/docs/demo.mp4">Download the video (MP4)</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-it-up-with-ai">Set it up with AI</a> ·
   <a href="#how-it-works">How it works</a>
@@ -53,7 +53,7 @@ Not every page needs the same things:
 The easiest way: open [Claude Code](https://claude.com/claude-code) or another coding assistant in an empty folder, connect the display by USB, and paste this:
 
 ```text
-Help me set up the desk display from https://github.com/domagojpoljancic/desk-display
+Help me set up Desk Assistant from https://github.com/domagojpoljancic/desk-assistant
 on my Waveshare ESP32-S3-Touch-LCD-4 (Rev 4.0). It is connected by USB.
 
 1. Clone the repository and read README.md, the Makefile, dashboard/config.example.h,
@@ -85,8 +85,8 @@ brew install arduino-cli
 arduino-cli core update-index
 arduino-cli core install esp32:esp32@3.3.12
 arduino-cli lib install ArduinoJson@7.4.3
-git clone https://github.com/domagojpoljancic/desk-display
-cd desk-display
+git clone https://github.com/domagojpoljancic/desk-assistant
+cd desk-assistant
 make setup     # Waveshare's libraries (about 260 MB) and your own copies of the settings files
 ```
 
