@@ -29,6 +29,10 @@ uint32_t heardMs = 0;
 uint64_t rowKey[ROWS];
 lv_obj_t *row[ROWS], *bar[ROWS], *lblName[ROWS], *lblState[ROWS], *lblRes[ROWS], *btnOk[ROWS], *line[ROWS];
 lv_obj_t *lblCount, *emptyBox, *emptyTitle, *emptySub;
+lv_obj_t *glow[ROWS], *spin[ROWS];   // a running chat: a tinted row with a turning ring
+lv_obj_t *flash;                  // lights up behind a chat that just finished
+uint64_t flashKey = 0;
+uint32_t flashSet = 0, flashMs = 0;   // finished then; lit up since. 0: no
 
 bool has(const std::vector<uint64_t> &v, uint64_t k) { return std::find(v.begin(), v.end(), k) != v.end(); }
 
@@ -53,20 +57,21 @@ void draw() {
   setText(lblCount, c);
   for (int k = 0; k < ROWS; k++) {
     show(row[k], k < n);
-    show(line[k], k && k < n);
+    show(line[k], k && k < n && chats[k].st != 2 && chats[k - 1].st != 2);   // a tinted row is its own border
     rowKey[k] = 0;
     if (k >= n) continue;
     const Chat &x = chats[k];
     rowKey[k] = x.key;
     uint32_t color = x.st < 2 ? theme::WARN : x.st == 2 ? S_BLUE : x.st == 3 ? theme::GOOD : theme::FAINT;
     lv_obj_set_style_bg_color(bar[k], lv_color_hex(color), 0);
+    if (x.st != 2) lv_obj_set_style_bg_opa(bar[k], LV_OPA_COVER, 0);
     setText(lblName[k], x.name);
     setText(lblState[k], time(nullptr) - x.since < 60 ? String("now") : span(x.since));   // the colour says what it is
     lv_obj_set_style_text_color(lblState[k], lv_color_hex(color), 0);
     lv_obj_set_style_text_color(lblName[k], lv_color_hex(x.st == 4 ? theme::MUTED : theme::TEXT), 0);
     lv_obj_set_style_text_color(lblRes[k], lv_color_hex(x.st == 4 ? theme::FAINT : x.st < 2 ? theme::WARN : theme::MUTED), 0);
-    bool button = x.st == 1 || x.st == 3;
-    int right = button ? 336 : 392;   // the check takes the rest
+    bool button = x.st == 1 || x.st == 3, runs = x.st == 2;
+    int right = button || runs ? 336 : 392;   // the check or the ring takes the rest
     lv_obj_update_layout(lblState[k]);
     int w = lv_obj_get_width(lblState[k]);
     lv_obj_set_x(lblState[k], right - w);
@@ -74,6 +79,11 @@ void draw() {
     lv_obj_set_width(lblRes[k], right - 18);
     setText(lblRes[k], x.res);
     show(btnOk[k], button);
+  }
+  for (int k = 0; k < ROWS; k++) {
+    bool runs = k < n && chats[k].st == 2;
+    show(glow[k], runs);
+    show(spin[k], runs);
   }
   show(emptyBox, !n);
   if (!n) {
@@ -90,8 +100,10 @@ void saveCleared() {
   p.end();
 }
 
+// Running first, then what waits for you, then new and done
 void sortChats() {
-  std::stable_sort(chats.begin(), chats.end(), [](const Chat &a, const Chat &b) { return a.st != b.st ? a.st < b.st : a.since > b.since; });
+  auto rank = [](const Chat &c) { return c.st == 2 ? -1 : c.st; };
+  std::stable_sort(chats.begin(), chats.end(), [rank](const Chat &a, const Chat &b) { return rank(a) != rank(b) ? rank(a) < rank(b) : a.since > b.since; });
 }
 
 // The check: you know about it, so it counts as done
@@ -110,7 +122,8 @@ bool clearRow(int k) {
 bool update(const String &body) {
   JsonDocument d;
   if (deserializeJson(d, body) || !d["items"].is<JsonArray>()) return false;
-  chats.clear();
+  std::vector<Chat> before;
+  before.swap(chats);
   for (JsonObject o : d["items"].as<JsonArray>()) {
     const char *st = o["st"] | "";
     Chat c;
@@ -128,6 +141,7 @@ bool update(const String &body) {
       if (!first && (o["pop"] | 0)) popUp = true;
     }
     if (c.st == 2) announced.erase(std::remove(announced.begin(), announced.end(), c.key ^ 1), announced.end());
+    for (auto &b : before) if (b.key == c.key && (b.st == 2 || b.st == 0) && (c.st == 1 || c.st >= 3)) { flashKey = c.key; flashSet = millis() | 1; flashMs = 0; }
     chats.push_back(c);
   }
   sortChats();
@@ -136,6 +150,39 @@ bool update(const String &body) {
   page->updatedMs = millis();
   draw();
   return true;
+}
+
+// The ring turns and the bar next to it breathes while a chat runs
+void turn() {
+  static uint32_t last = 0;
+  uint32_t now = millis();
+  if (now - last < 40) return;
+  last = now;
+  for (int k = 0; k < ROWS; k++) {
+    if (lv_obj_has_flag(spin[k], LV_OBJ_FLAG_HIDDEN)) continue;
+    lv_arc_set_rotation(spin[k], now * 360 / 1200 % 360);
+    lv_obj_set_style_bg_opa(bar[k], (lv_opa_t)(180 + 75 * sinf(now * 2 * PI / 1800)), 0);
+  }
+}
+
+// Call from loop(). A chat that just finished lights up once, when the page is in view
+void animate(bool visible) {
+  if (visible) turn();
+  if (!flashKey) return;
+  uint32_t now = millis() | 1;
+  if (!visible) { if (flashMs || now - flashSet > 120000) { flashKey = 0; show(flash, false); } return; }
+  if (!flashMs) flashMs = now + 350;   // after the page slid in
+  int t = (int32_t)(now - flashMs), k = -1;
+  for (int i = 0; i < ROWS; i++) if (rowKey[i] == flashKey) k = i;
+  if (k < 0 || t > 1300) { flashKey = 0; show(flash, false); return; }
+  static uint32_t last = 0;
+  if (t < 0 || now - last < 40) return;
+  last = now;
+  float x = t < 180 ? t / 180.0f : 1 - (t - 180) / 1120.0f;
+  lv_obj_set_y(flash, 28 + k * ROW_H - 3);
+  lv_obj_set_style_bg_color(flash, lv_obj_get_style_bg_color(bar[k], 0), 0);
+  lv_obj_set_style_bg_opa(flash, (lv_opa_t)(130 * x), 0);
+  show(flash, true);
 }
 
 // True once after a longer task finished or a chat stopped for you
@@ -179,6 +226,19 @@ void build(Page &p, lv_obj_t *card) {
     return l;
   };
   for (int k = 0; k < ROWS; k++) {
+    glow[k] = plainBox(card, -10, 28 + k * ROW_H - 3, 412, ROW_H - 4);
+    lv_obj_set_style_radius(glow[k], 14, 0);
+    lv_obj_set_style_bg_color(glow[k], lv_color_mix(lv_color_hex(S_BLUE), lv_color_hex(theme::CARD_TOP), 52), 0);
+    lv_obj_set_style_bg_opa(glow[k], LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(glow[k], lv_color_hex(S_BLUE), 0);
+    lv_obj_set_style_border_width(glow[k], 1, 0);
+    lv_obj_set_style_border_opa(glow[k], 120, 0);
+    show(glow[k], false);
+  }
+  flash = plainBox(card, -10, 28, 412, ROW_H - 4);
+  lv_obj_set_style_radius(flash, 14, 0);
+  show(flash, false);
+  for (int k = 0; k < ROWS; k++) {
     int y = 28 + k * ROW_H;
     line[k] = plainBox(card, 0, y - 5, 392, 1);
     lv_obj_set_style_bg_color(line[k], lv_color_hex(0xFFFFFF), 0);
@@ -191,6 +251,16 @@ void build(Page &p, lv_obj_t *card) {
     lblState[k] = news::label(row[k], &lv_font_montserrat_14, theme::MUTED);
     lv_obj_set_pos(lblState[k], 18, 10);
     lblRes[k] = text(row[k], &lv_font_montserrat_14, theme::MUTED, 18, 34, 318);
+    lv_obj_t *a = spin[k] = lv_arc_create(row[k]);
+    lv_obj_remove_style_all(a);
+    lv_obj_set_size(a, 28, 28);
+    lv_obj_set_pos(a, 356, 16);
+    lv_obj_clear_flag(a, LV_OBJ_FLAG_CLICKABLE);
+    lv_arc_set_bg_angles(a, 0, 270);
+    lv_obj_set_style_arc_width(a, 4, 0);
+    lv_obj_set_style_arc_rounded(a, true, 0);
+    lv_obj_set_style_arc_color(a, lv_color_hex(S_BLUE), 0);
+    show(a, false);
     lv_obj_t *b = btnOk[k] = lv_btn_create(row[k]);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 44, 44);

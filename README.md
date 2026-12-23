@@ -22,7 +22,7 @@
 - **Calendar:** today's meetings, with a countdown to the next one
 - **In a call:** shows if your mic or camera is on, if you share your screen, and how long the Teams call has been running
 - **Claude sessions:** which chats are working, waiting for you or done
-- **Claude spending:** this month against your limit, with a forecast
+- **Claude spending:** this month against your limit, with a forecast; it counts up each time a session finishes
 - **News:** your own feeds and a short daily AI summary; one tap sends a story to your phone
 - **Football:** games and tables of up to four leagues, plus the next games of your club
 - **Weather:** several cities and a rain radar, behind the temperature button

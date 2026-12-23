@@ -1,5 +1,5 @@
 """Reads this month's Claude usage credits from Claude Code's /usage screen and
-sends them to the screen's Claude page every 15 minutes.
+sends them to the screen's Claude page every 15 minutes, and each time a chat finishes.
 
 Opens Claude Code in the background (in this folder, which you trusted once),
 types /usage, reads the "Usage credits" line and closes it again. No message is
@@ -10,6 +10,7 @@ import fcntl
 import json
 import os
 import pty
+import queue
 import re
 import select
 import signal
@@ -24,6 +25,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INTERVAL_S = 15 * 60
 RETRY_S = 3 * 60
 RESEND_S = 60
+GAP_S = 60       # at most one reading a minute, so chats that finish together share one
+SETTLE_S = 3     # the last costs of a chat arrive a moment after it finished
+POP_S = 120      # the page comes up by itself only after tasks at least this long
 DAY_FILE = os.path.join(HERE, "usage_day.json")   # what was used when today began
 LINE = re.compile(rb"(\d+)% used\s*\$([\d,]+(?:\.\d+)?)\s*/\s*\$([\d,]+(?:\.\d+)?)\s*spent\s*\xc2\xb7\s*Resets ([A-Z][a-z]{2} \d{1,2}, \d{4})")
 ANSI = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[()][0-9A-B]|\r")
@@ -131,10 +135,24 @@ def spent_today(used):
     return used - d["base"], d["since"]
 
 
+def finished_chats(board, wait):
+    """Waits until a chat finishes, at most this long. Returns (one did, one of them was a longer task)."""
+    took = []
+    try:
+        took.append(board.finished.get(timeout=max(0.1, wait)))
+        while True:
+            took.append(board.finished.get_nowait())
+    except queue.Empty:
+        pass
+    return bool(took), any(t >= POP_S for t in took)
+
+
 def run(board, log):
-    last, message, read_at, due = None, None, 0, 0
+    last, message, read_at, due, sent_at, tried_at = None, None, 0, 0, 0, 0
+    pop = False    # a longer task finished: the page comes up with the next reading
     while True:
         if time.time() >= due:
+            tried_at = time.time()
             wait = INTERVAL_S
             try:
                 u = read_usage()
@@ -151,8 +169,15 @@ def run(board, log):
             except Exception as e:   # odd screen, timeout: try again sooner
                 log("could not read /usage: %s" % e)
                 wait = RETRY_S
-            due = time.time() + wait
+            due, sent_at = time.time() + wait, 0
         # Resend every minute, so the page fills again soon after the screen restarts
-        if message:
-            board.post("/claude", age=int(time.time() - read_at), **message)
-        time.sleep(RESEND_S)
+        if message and time.time() - sent_at >= RESEND_S:
+            fresh = pop and time.time() - read_at < 30
+            board.post("/claude", age=int(time.time() - read_at), **message, **({"pop": 1} if fresh else {}))
+            sent_at = time.time()
+            if fresh:
+                pop = False
+        done, longer = finished_chats(board, (min(due, sent_at + RESEND_S) if message else due) - time.time())
+        if done:
+            pop = pop or longer
+            due = min(due, max(time.time() + SETTLE_S, tried_at + GAP_S))

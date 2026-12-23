@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import queue
 import socket
 import threading
 import time
@@ -36,6 +37,7 @@ class Board:
         self.port = port or "80"
         self.addr = None
         self.reachable = None
+        self.finished = queue.SimpleQueue()   # seconds each finished Claude chat took, from sessions.py to claude_usage.py
         # Go straight to the local network, never through a company proxy
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 

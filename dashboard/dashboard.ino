@@ -788,8 +788,19 @@ void startServer() {
   server.on("/test/freeze", HTTP_POST, [] { server.send(200, "application/json", "{\"ok\":true}"); delay(100); events::add("test: freezing on purpose"); for (;;) {} });
   // From the Mac: POST /claude?used=123.45&limit=500&resets=2027-01-01, or ?error=...
   server.on("/claude", HTTP_POST, [] {
-    bool ok = claude::update(server.arg("used"), server.arg("limit"), server.arg("resets"), server.arg("today"), server.arg("since"), server.arg("age").toInt(), server.arg("error"));
+    bool ok = claude::update(server.arg("used"), server.arg("limit"), server.arg("resets"), server.arg("today"), server.arg("since"), server.arg("age").toInt(), server.arg("error"), server.arg("pop") == "1");
     server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"need used, limit (and resets) or error\"}");
+  });
+  // Plays the spending animation again: POST /test/claude?add=3.20; &pop=1 brings the page up, &at=1500 stops at that moment
+  server.on("/test/claude", HTTP_POST, [] {
+    bool ok = claude::test(server.arg("add").toFloat(), server.hasArg("at") ? server.arg("at").toInt() : -1);
+    if (ok && server.arg("pop") == "1") claude::popMs = millis() | 1;
+    server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"use add=3.20, not more than was used\"}");
+  });
+  server.on("/test/claude", HTTP_GET, [] {   // how smoothly the last one played
+    JsonDocument d;
+    d["playing"] = claude::rollMs != 0; d["frames"] = claude::frames; d["longest_ms"] = claude::longest;
+    sendJson(200, d);
   });
   // Claude chats from the Mac (JSON body), see mac/actions/sessions.py
   server.on("/sessions", HTTP_POST, [] {
@@ -1047,6 +1058,25 @@ void loop() {
     showPage(i, i > currentPage ? 1 : -1);
     holdUntil = millis() + 30000;
   }
+  // A longer task is done and its costs are in: the spending comes up for a moment, then the
+  // sessions page again if that was showing. The calendar's minute before a meeting is left alone.
+  static uint32_t backAt = 0;
+  bool held = holdUntil && (int32_t)(millis() - holdUntil) < 0;
+  int spend = pageIndex("claude"), chats = pageIndex("sessions");
+  if (spend >= 0 && !pinned && !focus::on && !dark::on && !callscreen::active() && !news::detailOpen() && !radar::on && currentPage != WEATHER &&
+      (!lastTouchMs || millis() - lastTouchMs > 15000) && (!held || currentPage == chats || currentPage == spend) && claude::wantsUp()) {
+    backAt = held && currentPage == chats ? (millis() + 9000) | 1 : 0;
+    showPage(spend, spend > currentPage ? 1 : -1);
+    claude::cameUp();
+    holdUntil = millis() + 12000;
+  }
+  if (backAt && (int32_t)(millis() - backAt) >= 0) {
+    backAt = 0;
+    if (currentPage == spend && !pinned && !focus::on && !dark::on && !callscreen::active() && (!lastTouchMs || millis() - lastTouchMs > 15000)) {
+      showPage(chats, chats > currentPage ? 1 : -1);
+      holdUntil = millis() + 15000;
+    }
+  }
   // Five minutes before a meeting the calendar comes up and stays for a minute
   if (pageIndex("calendar") >= 0 && !pinned && !focus::on && !dark::on && !callscreen::covering() && !news::detailOpen() && agenda::dueSoon()) {
     int i = pageIndex("calendar");
@@ -1080,6 +1110,7 @@ void loop() {
   if (inView && currentPage == WEATHER) weather::animate();
   if (inView && !strcmp(id, "calendar")) agenda::animate();
   claude::animate(inView && !strcmp(id, "claude"));
+  sessions::animate(inView && !strcmp(id, "sessions"));
   tickUi();
   step("clock");
   lv_timer_handler();

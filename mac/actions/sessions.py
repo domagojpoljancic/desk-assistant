@@ -185,6 +185,8 @@ def run(board, log):
                     k["began"] = since
                 if state == "done":
                     k["took"] = since - k["began"] if k.get("state") in ("work", "wait") and k.get("began") else 0
+                    if k.get("state") in ("work", "wait") and time.time() - since < 120:
+                        board.finished.put(k["took"])   # the spending is read again
                 k.update(turn=turn, state=state, since=since * 1000)
                 changed = True
             item = {"k": "%s:%d" % (sid[:8], turn), "name": plain(title, 60),
@@ -221,7 +223,7 @@ def run(board, log):
             for sid in [s for s, k in known.items() if time.time() - k.get("turn", 0) / 1000 > 7 * KEEP_S]:
                 del known[sid]
             save(data)
-        order = {"wait": 0, "ask": 1, "work": 2, "new": 3, "done": 4}
+        order = {"work": 0, "wait": 1, "ask": 2, "new": 3, "done": 4}
         items.sort(key=lambda i: (order[i["st"]], -i["since"]))
         body = json.dumps({"items": items[:12]})
         if body != sent or time.time() - sent_at > RESEND_S:
